@@ -200,14 +200,114 @@
           displayNames = new Intl.DisplayNames(['de'], { type: 'currency' });
         } catch (e) {}
 
+        // Alternativbezeichnungen für Währungen ohne Standard-Browsernamen
+        const customNames = {
+          ANG: 'Niederländische-Antillen-Gulden',
+          AOA: 'Angolanischer Kwanza',
+          AWG: 'Aruba-Florin',
+          BBD: 'Barbados-Dollar',
+          BIF: 'Burundi-Franc',
+          BMD: 'Bermuda-Dollar',
+          BOB: 'Boliviano',
+          BSD: 'Bahamas-Dollar',
+          BTN: 'Bhutanischer Ngultrum',
+          BWP: 'Botswanischer Pula',
+          BZD: 'Belize-Dollar',
+          CDF: 'Kongo-Franc',
+          CLF: 'Unidades de Fomento',
+          CNH: 'Renminbi Yuan (Offshore)',
+          CNY: 'Chinesischer Yuan',
+          CUP: 'Kubanischer Peso',
+          CVE: 'Kap-Verde-Escudo',
+          DJF: 'Dschibuti-Franc',
+          DOP: 'Dominikanischer Peso',
+          ERN: 'Eritreischer Nakfa',
+          FJD: 'Fidschi-Dollar',
+          FKP: 'Falkland-Pfund',
+          FOK: 'Färöische Krone',
+          GGP: 'Guernsey-Pfund',
+          GHS: 'Ghanaischer Cedi',
+          GIP: 'Gibraltar-Pfund',
+          GMD: 'Gambia-Dalasi',
+          GNF: 'Guinea-Franc',
+          GTQ: 'Guatemaltekischer Quetzal',
+          GYD: 'Guyana-Dollar',
+          HNL: 'Honduras-Lempira',
+          HTG: 'Haitianische Gourde',
+          IMP: 'Isle-of-Man-Pfund',
+          ISK: 'Isländische Krone',
+          JEP: 'Jersey-Pfund',
+          JMD: 'Jamaika-Dollar',
+          JOD: 'Jordanischer Dinar',
+          KES: 'Kenia-Schilling',
+          KID: 'Kiribati-Dollar',
+          KMF: 'Komoren-Franc',
+          KYD: 'Kaiman-Dollar',
+          LBP: 'Libanesisches Pfund',
+          LRD: 'Liberianischer Dollar',
+          LSL: 'Lesotho-Loti',
+          LYD: 'Libyscher Dinar',
+          MGA: 'Madagaskar-Ariary',
+          MKD: 'Nordmazedonischer Denar',
+          MMK: 'Myanmarischer Kyat',
+          MNT: 'Mongolischer Tögrög',
+          MOP: 'Macau-Pataca',
+          MRU: 'Mauretanischer Ouguiya',
+          MUR: 'Mauritius-Rupie',
+          MVR: 'Malediven-Rufiyaa',
+          MWK: 'Malawi-Kwacha',
+          MZN: 'Mosambikanischer Metical',
+          NAD: 'Namibia-Dollar',
+          NIO: 'Nicaragua-Córdoba',
+          OMR: 'Omanischer Rial',
+          PAB: 'Panamaischer Balboa',
+          PGK: 'Papua-Neuguinea-Kina',
+          PYG: 'Paraguayischer Guaraní',
+          RWF: 'Ruanda-Franc',
+          SBD: 'Salomonen-Dollar',
+          SCR: 'Seychellen-Rupie',
+          SDG: 'Sudanesisches Pfund',
+          SHP: 'St.-Helena-Pfund',
+          SLE: 'Sierra-leonischer Leone',
+          SLL: 'Sierra-leonischer Leone (alt)',
+          SOS: 'Somalia-Schilling',
+          SRD: 'Suriname-Dollar',
+          SSP: 'Südsudanesisches Pfund',
+          STN: 'São-Tomé-und-Príncipe-Dobra',
+          SYP: 'Syrisches Pfund',
+          SZL: 'Swasiländischer Lilangeni',
+          TMT: 'Turkmenischer Manat',
+          TND: 'Tunesischer Dinar',
+          TOP: 'Tongaischer Paʻanga',
+          TTD: 'Trinidad-und-Tobago-Dollar',
+          TVD: 'Tuvalu-Dollar',
+          TZS: 'Tansania-Schilling',
+          UGX: 'Uganda-Schilling',
+          UYU: 'Uruguayischer Peso',
+          UZS: 'Usbekischer Sum',
+          VUV: 'Vanuatu-Vatu',
+          WST: 'Samoanischer Tala',
+          XAF: 'CFA-Franc (BEAC)',
+          XCD: 'Ostkaribischer Dollar',
+          XCG: 'Karibischer Gulden',
+          XOF: 'CFA-Franc (BCEAO)',
+          XPF: 'CFP-Franc',
+          YER: 'Jemen-Rial',
+          ZMW: 'Sambischer Kwacha',
+          ZWG: 'Simbabwe-Gold',
+          ZWL: 'Simbabwe-Dollar'
+        };
+
         currencyList.innerHTML = '';
         currencies.forEach(code => {
-          let name = code;
-          if (displayNames) {
+          let name = customNames[code];
+          if (!name && displayNames) {
             try {
-              name = displayNames.of(code) || code;
+              name = displayNames.of(code);
             } catch (e) {}
           }
+          name = name || code;
+
           const label = `${code} - ${name}`;
           currencyLabels[code] = label;
 
