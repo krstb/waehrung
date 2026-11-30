@@ -24,7 +24,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
-    /* Fix für PWA-Ränder und den blauen Balken */
     html {
       background-color: #000000 !important;
       overscroll-behavior-y: none;
@@ -36,7 +35,6 @@
     .shadow-3xl { 
       box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); 
     }
-    /* Versteckt den Standard-Pfeil bei datalist in manchen Browsern */
     input::-webkit-calendar-picker-indicator { 
       opacity: 0; 
     }
@@ -55,7 +53,7 @@
     <div class="flex flex-col md:flex-row items-center justify-between space-y-6 md:space-y-0 md:space-x-4 mb-8">
       <div class="relative w-full md:w-5/12">
         <label for="from-input" class="block text-sm font-medium text-gray-700 mb-1">Von</label>
-        <input list="currency-list" id="from-input" placeholder="Suchen..." 
+        <input list="currency-list" id="from-input" placeholder="Suchen..." autocomplete="off"
                class="mt-1 block w-full px-4 py-3 border-2 border-gray-300 rounded-xl shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white pr-10">
         <div class="absolute inset-y-0 right-0 flex items-center pr-3 pt-6 pointer-events-none">
           <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
@@ -64,7 +62,7 @@
         </div>
       </div>
       
-      <button id="swap-btn" class="p-3 rounded-full bg-blue-500 hover:bg-blue-600 shadow-lg">
+      <button id="swap-btn" type="button" class="p-3 rounded-full bg-blue-500 hover:bg-blue-600 shadow-lg">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
         </svg>
@@ -72,7 +70,7 @@
 
       <div class="relative w-full md:w-5/12">
         <label for="to-input" class="block text-sm font-medium text-gray-700 mb-1">Zu</label>
-        <input list="currency-list" id="to-input" placeholder="Suchen..."
+        <input list="currency-list" id="to-input" placeholder="Suchen..." autocomplete="off"
                class="mt-1 block w-full px-4 py-3 border-2 border-gray-300 rounded-xl shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white pr-10">
         <div class="absolute inset-y-0 right-0 flex items-center pr-3 pt-6 pointer-events-none">
           <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
@@ -84,7 +82,9 @@
 
     <datalist id="currency-list"></datalist>
 
-    <div id="result" class="mt-8 text-center text-xl font-bold text-gray-800 min-h-[4rem] bg-gray-50 p-4 rounded-xl border border-gray-200 shadow-sm">&nbsp;</div>
+    <div id="result" class="mt-8 text-center text-xl font-bold text-gray-800 min-h-[4rem] bg-gray-50 p-4 rounded-xl border border-gray-200 shadow-sm">
+      Lade Wechselkurse...
+    </div>
   </div>
 
   <script>
@@ -95,30 +95,40 @@
     const swapBtn = document.getElementById('swap-btn');
     const resultDiv = document.getElementById('result');
 
-    function debounce(func, delay) {
-      let timeout;
-      return function(...args) {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => func.apply(this, args), delay);
-      };
+    // Speichert alle Wechselkurse bezogen auf EUR direkt im Speicher
+    let exchangeRates = {};
+    let currencyLabels = {};
+
+    function formatNumber(number, allowHighPrecision = false) {
+      let maxDecimals = 2;
+      if (allowHighPrecision && number > 0 && number < 1) {
+        maxDecimals = number < 0.001 ? 6 : 4;
+      }
+      return new Intl.NumberFormat('de-DE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: maxDecimals
+      }).format(number);
     }
 
-    function formatNumber(number) {
-      return new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(number);
+    function parseGermanNumber(str) {
+      if (!str) return NaN;
+      if (str.includes(',')) {
+        return parseFloat(str.replace(/\./g, '').replace(',', '.'));
+      }
+      const dotCount = (str.match(/\./g) || []).length;
+      if (dotCount > 1) {
+        return parseFloat(str.replace(/\./g, ''));
+      }
+      return parseFloat(str);
     }
 
-    // Wandelt getippte Punkte sofort in ein Komma um, lässt den Wert während der Eingabe sonst unformatiert
     function handleInput(e) {
       let cursorPosition = e.target.selectionStart;
       let originalValue = e.target.value;
 
-      // 1. Punkte in Kommas umwandeln
       let normalizedValue = originalValue.replace(/\./g, ',');
-
-      // 2. Nur Ziffern und Kommas zulassen
       let cleanValue = normalizedValue.replace(/[^0-9,]/g, '');
 
-      // 3. Nur maximal ein Komma erlauben
       const parts = cleanValue.split(',');
       if (parts.length > 2) {
         cleanValue = parts[0] + ',' + parts.slice(1).join('');
@@ -126,110 +136,160 @@
 
       e.target.value = cleanValue;
 
-      // 4. Cursor-Position anpassen
       if (originalValue !== cleanValue) {
         cursorPosition = cursorPosition + (cleanValue.length - originalValue.length);
       }
 
       try {
         e.target.setSelectionRange(cursorPosition, cursorPosition);
-      } catch (err) {
-        // Ignorieren
-      }
+      } catch (err) {}
 
-      debouncedConvert();
+      convertCurrency();
     }
 
-    // Formatiert das Eingabefeld erst nach der Eingabe (wenn das Feld verlassen wird)
     function formatOnBlur(e) {
-      const rawValue = e.target.value.replace(/\./g, '').replace(',', '.');
-      const amount = parseFloat(rawValue);
+      const amount = parseGermanNumber(e.target.value);
       if (!isNaN(amount) && amount > 0) {
-        e.target.value = formatNumber(amount);
+        e.target.value = formatNumber(amount, false);
       }
     }
 
-    // Entfernt die Tausenderpunkte beim Wieder-Anklicken für einfache Korrekturen
     function handleFocus(e) {
-      const rawValue = e.target.value.replace(/\./g, '');
-      if (rawValue) {
-        e.target.value = rawValue;
+      if (e.target.value.includes(',')) {
+        e.target.value = e.target.value.replace(/\./g, '');
       }
     }
 
-    async function populateCurrencyDropdowns() {
+    // Findet den 3-stelligen Währungscode aus der Eingabe (egal ob "IRR", "IRR - Iranischer Rial" oder "Iran")
+    function resolveCurrencyCode(inputValue) {
+      if (!inputValue) return null;
+      const cleaned = inputValue.trim();
+      
+      // 1. Direkter Treffer über die ersten 3 Buchstaben (z.B. "IRR - Iranischer Rial" oder "irr")
+      const prefix = cleaned.split(' - ')[0].trim().toUpperCase();
+      if (exchangeRates[prefix]) {
+        return prefix;
+      }
+
+      // 2. Falls der Nutzer nur den Namen getippt hat (z.B. "Iranischer Rial")
+      const lower = cleaned.toLowerCase();
+      for (const [code, label] of Object.entries(currencyLabels)) {
+        if (label.toLowerCase() === lower) {
+          return code;
+        }
+      }
+
+      return null;
+    }
+
+    async function loadRatesAndCurrencies() {
       try {
         const response = await fetch('https://open.er-api.com/v6/latest/EUR');
         const data = await response.json();
-        if (data.result === 'success') {
-          const currencies = Object.keys(data.rates).sort();
-          const namesResponse = await fetch('https://openexchangerates.org/api/currencies.json');
-          const namesData = await namesResponse.json();
-          
-          currencies.forEach(currency => {
-            const fullName = namesData[currency] || currency;
-            const option = document.createElement('option');
-            option.value = `${currency} - ${fullName}`;
-            currencyList.appendChild(option);
-          });
-          
-          fromInput.value = localStorage.getItem('fromCurrency') || 'USD - United States Dollar';
-          toInput.value = localStorage.getItem('toCurrency') || 'EUR - Euro';
+
+        if (data.result !== 'success' || !data.rates) {
+          throw new Error('Ungültige API-Antwort');
         }
+
+        exchangeRates = data.rates;
+        const currencies = Object.keys(exchangeRates).sort();
+
+        // Browser-eigene deutsche Währungsnamen nutzen (funktioniert offline & ohne zweite API)
+        let displayNames = null;
+        try {
+          displayNames = new Intl.DisplayNames(['de'], { type: 'currency' });
+        } catch (e) {}
+
+        currencyList.innerHTML = '';
+        currencies.forEach(code => {
+          let name = code;
+          if (displayNames) {
+            try {
+              name = displayNames.of(code) || code;
+            } catch (e) {}
+          }
+          const label = `${code} - ${name}`;
+          currencyLabels[code] = label;
+
+          const option = document.createElement('option');
+          option.value = label;
+          currencyList.appendChild(option);
+        });
+
+        // Gespeicherte Werte wiederherstellen und auf aktuelle deutsche Labels mappen
+        const savedFrom = resolveCurrencyCode(localStorage.getItem('fromCurrency')) || 'EUR';
+        const savedTo = resolveCurrencyCode(localStorage.getItem('toCurrency')) || 'IRR';
+
+        fromInput.value = currencyLabels[savedFrom] || savedFrom;
+        toInput.value = currencyLabels[savedTo] || savedTo;
+
+        const lastAmount = localStorage.getItem('lastAmount');
+        amountInput.value = lastAmount || '1';
+        formatOnBlur({ target: amountInput });
+        convertCurrency();
+
       } catch (error) {
-        resultDiv.textContent = 'Fehler beim Laden der Währungen.';
+        resultDiv.textContent = 'Fehler beim Laden der Wechselkurse. Bitte Internetverbindung prüfen.';
         resultDiv.classList.add('text-red-500');
       }
     }
 
-    async function convertCurrency() {
-      const rawValue = amountInput.value.replace(/\./g, '').replace(',', '.');
-      const amount = parseFloat(rawValue);
-      
-      const fromCurrency = fromInput.value.split(' - ')[0];
-      const toCurrency = toInput.value.split(' - ')[0];
-      
-      localStorage.setItem('fromCurrency', fromInput.value);
-      localStorage.setItem('toCurrency', toInput.value);
-      localStorage.setItem('lastAmount', amountInput.value);
+    function convertCurrency() {
+      if (Object.keys(exchangeRates).length === 0) return;
+
+      const amount = parseGermanNumber(amountInput.value);
+      const fromCode = resolveCurrencyCode(fromInput.value);
+      const toCode = resolveCurrencyCode(toInput.value);
 
       if (isNaN(amount) || amount <= 0) {
         resultDiv.textContent = 'Bitte geben Sie einen gültigen Betrag ein.';
         resultDiv.classList.add('text-red-500');
         return;
       }
-      
-      try {
+
+      if (!fromCode || !toCode) {
+        resultDiv.innerHTML = '<span class="text-sm font-normal text-gray-500">Bitte wählen Sie eine gültige Währung aus der Liste...</span>';
         resultDiv.classList.remove('text-red-500');
-        const response = await fetch(`https://open.er-api.com/v6/latest/${fromCurrency}`);
-        const data = await response.json();
-        if (data.result === 'success' && data.rates[toCurrency]) {
-          const convertedAmount = amount * data.rates[toCurrency];
-          
-          resultDiv.innerHTML = `${formatNumber(amount)} ${fromCurrency}<br>=<br>${formatNumber(convertedAmount)} ${toCurrency}`;
-        }
-      } catch (error) {
-        resultDiv.textContent = 'Fehler beim Abrufen der Kurse.';
-        resultDiv.classList.add('text-red-500');
+        return;
       }
+
+      // Speicher aktualisieren
+      localStorage.setItem('fromCurrency', currencyLabels[fromCode]);
+      localStorage.setItem('toCurrency', currencyLabels[toCode]);
+      localStorage.setItem('lastAmount', amount.toString().replace('.', ','));
+
+      // Umrechnung über EUR-Basis (alle Kurse sind bereits im Speicher!)
+      const rateFromEur = exchangeRates[fromCode];
+      const rateToEur = exchangeRates[toCode];
+      const rate = rateToEur / rateFromEur;
+      const convertedAmount = amount * rate;
+
+      resultDiv.classList.remove('text-red-500');
+      resultDiv.innerHTML = `
+        <div>${formatNumber(amount, false)} ${fromCode}</div>
+        <div class="text-gray-400 text-base my-1">=</div>
+        <div class="text-2xl text-blue-600">${formatNumber(convertedAmount, true)} ${toCode}</div>
+        <div class="text-xs font-normal text-gray-500 mt-2">Kurs: 1 ${fromCode} = ${formatNumber(rate, true)} ${toCode}</div>
+      `;
     }
 
-    const debouncedConvert = debounce(convertCurrency, 500);
-
-        window.onload = () => {
-      populateCurrencyDropdowns().then(() => {
-        const last = localStorage.getItem('lastAmount');
-        amountInput.value = last || '100'; // Lädt den gespeicherten Wert oder standardmäßig 100
-        formatOnBlur({ target: amountInput }); // Formatiert es direkt zu 100,00
-        convertCurrency();
-        
-      });
+    window.onload = () => {
+      loadRatesAndCurrencies();
 
       amountInput.addEventListener('input', handleInput);
       amountInput.addEventListener('blur', formatOnBlur);
       amountInput.addEventListener('focus', handleFocus);
-      fromInput.addEventListener('change', convertCurrency);
-      toInput.addEventListener('change', convertCurrency);
+
+      // Reagiert auf Tippen, Auswählen und Verlassen des Feldes
+      ['input', 'change', 'blur'].forEach(evt => {
+        fromInput.addEventListener(evt, convertCurrency);
+        toInput.addEventListener(evt, convertCurrency);
+      });
+
+      // Praktisch: Klick ins Währungsfeld markiert den Text, damit man sofort neu suchen kann
+      fromInput.addEventListener('focus', () => fromInput.select());
+      toInput.addEventListener('focus', () => toInput.select());
+
       swapBtn.addEventListener('click', () => {
         const temp = fromInput.value;
         fromInput.value = toInput.value;
@@ -237,7 +297,6 @@
         convertCurrency();
       });
     };
-
   </script>
 </body>
 </html>
