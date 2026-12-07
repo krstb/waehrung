@@ -318,13 +318,13 @@
 
         // Gespeicherte Werte wiederherstellen und auf aktuelle deutsche Labels mappen
         const savedFrom = resolveCurrencyCode(localStorage.getItem('fromCurrency')) || 'EUR';
-        const savedTo = resolveCurrencyCode(localStorage.getItem('toCurrency')) || 'IRR';
+        const savedTo = resolveCurrencyCode(localStorage.getItem('toCurrency')) || 'USD';
 
         fromInput.value = currencyLabels[savedFrom] || savedFrom;
         toInput.value = currencyLabels[savedTo] || savedTo;
 
         const lastAmount = localStorage.getItem('lastAmount');
-        amountInput.value = lastAmount || '1';
+        amountInput.value = lastAmount || '100';
         formatOnBlur({ target: amountInput });
         convertCurrency();
 
